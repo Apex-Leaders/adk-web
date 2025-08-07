@@ -1,86 +1,46 @@
+# Getting Started with Create React App
 
-# Agent Development Kit Web UI (ADK WEB)
+This project was bootstrapped with [Create React App](https://github.com/facebook/create-react-app).
 
-[![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
-[![r/agentdevelopmentkit](https://img.shields.io/badge/Reddit-r%2Fagentdevelopmentkit-FF4500?style=flat&logo=reddit&logoColor=white)](https://www.reddit.com/r/agentdevelopmentkit/)
+## Available Scripts
 
-<html>
-    <h2 align="center">
-      <img src="https://raw.githubusercontent.com/google/adk-python/main/assets/agent-development-kit.png" width="256"/>
-    </h2>
-    <h3 align="center">
-      Agent Development Kit Web is the built-in developer UI that integrated with Google Agent Development Kit for easier agent development and debug.
-    </h3>
-    <h3 align="center">
-      Important Links:
-      <a href="https://google.github.io/adk-docs/">Docs</a> &
-      <a href="https://github.com/google/adk-samples">Samples</a>.
-    </h3>
-</html>
+In the project directory, you can run:
 
-Agent Development Kit (ADK) is a flexible and modular framework for developing and deploying AI agents. While optimized for Gemini and the Google ecosystem, ADK is model-agnostic, deployment-agnostic, and is built for compatibility with other frameworks. ADK was designed to make agent development feel more like software development, to make it easier for developers to create, deploy, and orchestrate agentic architectures that range from simple tasks to complex workflows.
+### `npm start`
 
-Adk web is the built-in dev UI that comes along with adk for easier development and debug.
+Runs the app in the development mode.\
+Open [http://localhost:3000](http://localhost:3000) to view it in the browser.
 
+The page will reload if you make edits.\
+You will also see any lint errors in the console.
 
-## ✨ Prerequisite
+### `npm test`
 
-- **Install [Angular CLI](https://angular.dev/tools/cli)**
+Launches the test runner in the interactive watch mode.\
+See the section about [running tests](https://facebook.github.io/create-react-app/docs/running-tests) for more information.
 
-- **Install [NodeJs](https://nodejs.org/en)**
+### `npm run build`
 
-- **Install [npm](https://docs.npmjs.com/downloading-and-installing-node-js-and-npm)**
+Builds the app for production to the `build` folder.\
+It correctly bundles React in production mode and optimizes the build for the best performance.
 
-- **Install [google-adk (Python)](https://github.com/google/adk-python)** 
+The build is minified and the filenames include the hashes.\
+Your app is ready to be deployed!
 
-- **Install [google-adk (Java)](https://github.com/google/adk-java/)** 
+See the section about [deployment](https://facebook.github.io/create-react-app/docs/deployment) for more information.
 
+### `npm run eject`
 
-## 🚀 Running adk web
+**Note: this is a one-way operation. Once you `eject`, you can’t go back!**
 
-To be able to run `adk web`, follow the steps:
+If you aren’t satisfied with the build tool and configuration choices, you can `eject` at any time. This command will remove the single build dependency from your project.
 
-### Install dependencies
+Instead, it will copy all the configuration files and the transitive dependencies (webpack, Babel, ESLint, etc) right into your project so you have full control over them. All of the commands except `eject` will still work, but they will point to the copied scripts so you can tweak them. At this point you’re on your own.
 
-```bash
-sudo npm install
-```
+You don’t have to ever use `eject`. The curated feature set is suitable for small and middle deployments, and you shouldn’t feel obligated to use this feature. However we understand that this tool wouldn’t be useful if you couldn’t customize it when you are ready for it.
 
-### Run adk web
+## Learn More
 
-```bash
-npm run serve --backend=http://localhost:8000
-```
+You can learn more in the [Create React App documentation](https://facebook.github.io/create-react-app/docs/getting-started).
 
-### Run adk api server
-
-In another terminal run:
-
-```bash
-adk api_server --allow_origins=http://localhost:4200 --host=0.0.0.0
-```
-
-If you see `adk command not found`, then be sure to install `google-adk` (or remember to activate your virtual environment if you are using one)
-
-### Happy development
-
-Go to `localhost:4200` and start developing!
-
-
-## 🤝 Contributing
-
-We welcome contributions from the community! Whether it's bug reports, feature requests, documentation improvements, or code contributions, please see our 
-- [General contribution guideline and flow](https://google.github.io/adk-docs/contributing-guide/#questions).
-- Then if you want to contribute code, please read [Code Contributing Guidelines](./CONTRIBUTING.md) to get started.
-
-## 📄 License
-
-This project is licensed under the Apache 2.0 License - see the [LICENSE](LICENSE) file for details.
-
-## Preview
-
-This feature is subject to the "Pre-GA Offerings Terms" in the General Service Terms section of the [Service Specific Terms](https://cloud.google.com/terms/service-terms#1). Pre-GA features are available "as is" and might have limited support. For more information, see the [launch stage descriptions](https://cloud.google.com/products?hl=en#product-launch-stages).
-
----
-
-*Happy Agent Building!*
+To learn React, check out the [React documentation](https://reactjs.org/).
