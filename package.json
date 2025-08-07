@@ -3,13 +3,14 @@
   "version": "0.0.0",
   "scripts": {
     "ng": "ng",
-    "start": "ng serve",
-    "build": "ng build",
+    "start": "cd react-app && npm start",
+    "build": "cd react-app && npm run build",
     "watch": "ng build --watch --configuration development",
     "test": "ng test",
     "clean-config": "node clean-backend.js",
     "inject-backend": "node set-backend.js",
-    "serve": "npm run clean-config && npm run inject-backend && ng serve"
+    "serve:angular": "npm run clean-config && npm run inject-backend && ng serve",
+    "serve": "npm run inject-backend && cd react-app && npm start"
   },
   "private": true,
   "dependencies": {

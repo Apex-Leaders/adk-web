@@ -15,7 +15,7 @@
  */
 
 const fs = require('fs');
-const path = './src/assets/config/runtime-config.json';
+const path = './react-app/public/assets/config/runtime-config.json';
 
 const backendUrl = process.env.npm_config_backend;
 
