@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-const API_SERVER_DOMAIN = 'http://localhost:8000';
+const API_SERVER_DOMAIN = process.env.REACT_APP_API_SERVER_DOMAIN || 'http://localhost:8000';
 
 export interface Artifact {
   inlineData: {

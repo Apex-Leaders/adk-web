@@ -1,26 +1,32 @@
 import React from 'react';
-import { SupportAgent, Build } from '@mui/icons-material';
+import { SupportAgent, Build, CheckCircle } from '@mui/icons-material';
+import CircularProgress from '@mui/material/CircularProgress';
+import { FunctionCall, FunctionResponse } from '../models/types';
 import './Chat.css';
 
 interface FunctionCallDisplayProps {
-  text: string;
+  functionCall?: FunctionCall;
+  functionResponse?: FunctionResponse;
+  status?: 'in progress' | 'done';
 }
 
-const FunctionCallDisplay: React.FC<FunctionCallDisplayProps> = ({ text }) => {
-  const match = text.match(/Function Call: (.*)\n({[\s\S]*})/);
+const FunctionCallDisplay: React.FC<FunctionCallDisplayProps> = ({
+  functionCall,
+  functionResponse,
+  status,
+}) => {
+  const name = functionCall?.name || functionResponse?.name || '';
+  const args = functionCall?.args || functionResponse?.response || {};
 
-  if (!match) {
-    return <pre className="function-call">{text}</pre>;
-  }
-
-  const name = match[1];
-  let args: any = {};
-  try {
-    args = JSON.parse(match[2]);
-  } catch (error) {
-    console.error('Failed to parse function call arguments:', error);
-    return <pre className="function-call">{text}</pre>;
-  }
+  const renderStatus = () => {
+    if (status === 'in progress') {
+      return <CircularProgress size={20} className="function-call-status" />;
+    }
+    if (status === 'done') {
+      return <CheckCircle className="function-call-status done" />;
+    }
+    return null;
+  };
 
   if (name === 'transfer_to_agent') {
     return (
@@ -39,7 +45,10 @@ const FunctionCallDisplay: React.FC<FunctionCallDisplayProps> = ({ text }) => {
     <div className="function-call-container">
       <div className="function-call-header">
         <Build className="function-call-icon" />
-        <div className="function-call-name">Using <strong>{name}</strong></div>
+        <div className="function-call-name">
+          Using <strong>{name}</strong>
+        </div>
+        {renderStatus()}
       </div>
       {Object.keys(args).length > 0 && (
         <div className="function-call-args-container">

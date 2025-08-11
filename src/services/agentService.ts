@@ -16,8 +16,8 @@
  */
 
 import { AgentRunRequest } from '../models/AgentRunRequest';
-
-const API_SERVER_DOMAIN = 'http://localhost:8000';
+const API_SERVER_DOMAIN = process.env.REACT_APP_API_SERVER_DOMAIN || 'http://localhost:8000';
+console.log(process.env)
 
 let currentApp = '';
 let isLoading = false;
@@ -30,60 +30,54 @@ export const setApp = (name: string) => {
 
 export const getLoadingState = () => isLoading;
 
-export const runSse = (req: AgentRunRequest) => {
+export const runSse = async (req: AgentRunRequest, onMessage: (data: any) => void) => {
   const url = `${API_SERVER_DOMAIN}/run_sse`;
   isLoading = true;
 
-  return new Promise<string>((resolve, reject) => {
-    fetch(url, {
+  try {
+    const response = await fetch(url, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
         'Accept': 'text/event-stream',
       },
       body: JSON.stringify(req),
-    })
-      .then((response) => {
-        const reader = response.body?.getReader();
-        const decoder = new TextDecoder('utf-8');
-        let lastData = '';
+    });
 
-        const read = () => {
-          reader?.read()
-            .then(({ done, value }) => {
-              if (done) {
-                isLoading = false;
-                return resolve('');
-              }
-              const chunk = decoder.decode(value, { stream: true });
-              lastData += chunk;
-              try {
-                const lines = lastData.split(/\r?\n/).filter(
-                  (line) => line.startsWith('data:'));
-                lines.forEach((line) => {
-                  const data = line.replace(/^data:\s*/, '');
-                  JSON.parse(data);
-                  resolve(data);
-                });
-                lastData = '';
-              } catch (e) {
-                if (e instanceof SyntaxError) {
-                  read();
-                }
-              }
-              read();
-            })
-            .catch((err) => {
-              reject(err);
-            });
-        };
+    if (!response.body) {
+      return;
+    }
 
-        read();
-      })
-      .catch((err) => {
-        reject(err);
-      });
-  });
+    const reader = response.body.getReader();
+    const decoder = new TextDecoder('utf-8');
+    let lastData = '';
+
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) {
+        break;
+      }
+      const chunk = decoder.decode(value, { stream: true });
+      lastData += chunk;
+      try {
+        const lines = lastData.split(/\r?\n/).filter((line) => line.startsWith('data:'));
+        lines.forEach((line) => {
+          const data = line.replace(/^data:\s*/, '');
+          const parsed = JSON.parse(data);
+          onMessage(parsed);
+        });
+        lastData = '';
+      } catch (e) {
+        if (e instanceof SyntaxError) {
+          // Incomplete JSON, wait for more chunks
+        }
+      }
+    }
+  } catch (error) {
+    console.error('SSE Error:', error);
+  } finally {
+    isLoading = false;
+  }
 };
 
 export const listApps = async (): Promise<string[]> => {

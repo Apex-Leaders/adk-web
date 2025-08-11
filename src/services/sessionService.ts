@@ -17,7 +17,7 @@
 
 import { Session } from '../models/Session';
 
-const API_SERVER_DOMAIN = 'http://localhost:8000';
+const API_SERVER_DOMAIN = process.env.REACT_APP_API_SERVER_DOMAIN || 'http://localhost:8000';
 
 export const createSession = async (userId: string, appName: string): Promise<Session> => {
   const url = `${API_SERVER_DOMAIN}/apps/${appName}/users/${userId}/sessions`;

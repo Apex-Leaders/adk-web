@@ -3,21 +3,58 @@ import ReactMarkdown from 'react-markdown';
 import { runSse } from '../services/agentService';
 import { getSession } from '../services/sessionService';
 import { AgentRunRequest } from '../models/AgentRunRequest';
+import {
+  Content,
+  Event,
+  FunctionCall,
+  FunctionResponse,
+  Part,
+  SseEvent,
+} from '../models/types';
 import FunctionCallDisplay from './FunctionCallDisplay';
 import './Chat.css';
 
-interface Message {
-  role: 'user' | 'bot';
-  text: string;
-  author: string;
-}
+type Message =
+  | {
+      role: 'user' | 'bot';
+      type: 'text';
+      text: string;
+      author: string;
+      id?: string;
+      isPartial?: boolean;
+      status?: 'thinking';
+    }
+  | {
+      role: 'user' | 'bot';
+      type: 'functionCall';
+      functionCall: FunctionCall;
+      author: string;
+      id?: string;
+      status?: 'in progress' | 'done';
+    }
+  | {
+      role: 'user' | 'bot';
+      type: 'functionResponse';
+      functionResponse: FunctionResponse;
+      author: string;
+      id?: string;
+      status?: 'done';
+    }
+  | {
+      role: 'bot';
+      type: 'error';
+      text: string;
+      author: string;
+      status?: null;
+    };
 
 interface ChatProps {
   appName: string;
   sessionId: string;
+  userId: string;
 }
 
-const Chat: React.FC<ChatProps> = ({ appName, sessionId }) => {
+const Chat: React.FC<ChatProps> = ({ appName, sessionId, userId }) => {
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState('');
   const [isThinking, setIsThinking] = useState(false);
@@ -25,39 +62,33 @@ const Chat: React.FC<ChatProps> = ({ appName, sessionId }) => {
 
   useEffect(() => {
     const loadSessionHistory = async () => {
-      if (!sessionId) return;
+      if (!sessionId || !userId) return;
       try {
-        const session = await getSession('user', appName, sessionId);
+        const session = await getSession(userId, appName, sessionId);
         if (session && session.events && Array.isArray(session.events)) {
           const formattedMessages = session.events
-            .map((event: any) => {
-              const author = event.author || (event.role === 'user' ? 'User' : 'Model');
-              let text = '';
-
-              if (event.content?.parts && Array.isArray(event.content.parts)) {
-                text = event.content.parts
-                  .map((part: any) => {
-                    if (part.text) {
-                      return part.text;
-                    }
-                    if (part.functionCall) {
-                      return `Function Call: ${part.functionCall.name}\n${JSON.stringify(
-                        part.functionCall.args,
-                        null,
-                        2
-                      )}`;
-                    }
-                    return '';
-                  })
-                  .join('\n');
-              }
-
-              if (!text) return null;
-
+            .map((event: Event) => {
+              const author = event.author || (event.content.role === 'user' ? 'User' : 'Model');
               const role = author.toLowerCase() === 'user' ? 'user' : 'bot';
-              return { role, text, author };
+
+              if (event.content?.parts) {
+                const part = event.content.parts[0];
+                if (part.text) {
+                  return { role, type: 'text', text: part.text, author, id: event.id };
+                } else if (part.functionCall) {
+                  return {
+                    role,
+                    type: 'functionCall',
+                    functionCall: part.functionCall,
+                    author,
+                    id: event.id,
+                    status: 'done', 
+                  } as Message;
+                } 
+              }
+              return null;
             })
-            .filter((msg): msg is Message => msg !== null);
+            .filter((msg) => msg !== null) as Message[];
 
           setMessages(formattedMessages);
         }
@@ -66,7 +97,7 @@ const Chat: React.FC<ChatProps> = ({ appName, sessionId }) => {
       }
     };
     loadSessionHistory();
-  }, [appName, sessionId]);
+  }, [appName, sessionId, userId]);
 
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -89,44 +120,123 @@ const Chat: React.FC<ChatProps> = ({ appName, sessionId }) => {
 
   const handleSend = async () => {
     if (input.trim()) {
-      const userMessage: Message = { role: 'user', text: input, author: 'User' };
-      setMessages((prev) => [...prev, userMessage]);
+      const userMessage: Message = { role: 'user', type: 'text', text: input, author: 'User' };
+      const thinkingMessage: Message = { role: 'bot', type: 'text', text: '', author: 'Model', status: 'thinking' };
+      setMessages((prev) => [...prev, userMessage, thinkingMessage]);
       setInput('');
-      setIsThinking(true);
 
       const req: AgentRunRequest = {
         appName,
-        userId: 'user',
+        userId,
         sessionId,
         newMessage: {
           role: 'user',
           parts: [{ text: input }],
         },
         streaming: true,
-        stateDelta: null,
+        stateDelta: {},
       };
 
-      let botMessage: Message = { role: 'bot', text: '', author: 'Model' };
-
       try {
-        const response = await runSse(req);
-        const data = JSON.parse(response);
-        if (data.content && data.content.parts) {
-          const text = data.content.parts.map((part: any) => part.text).join('');
-          botMessage.text += text;
-          setMessages((prev) => {
-            const lastMessage = prev[prev.length - 1];
-            if (lastMessage && lastMessage.role === 'bot') {
-              return [...prev.slice(0, -1), botMessage];
-            } else {
-              return [...prev, botMessage];
+        await runSse(req, (data: SseEvent) => {
+          setMessages((prevMessages) => {
+            const newMessages = [...prevMessages];
+            const lastBotMessage = newMessages[newMessages.length - 1];
+
+            if (data.content?.parts) {
+              const part = data.content.parts[0];
+
+              if (part.functionCall) {
+                // If the last message was thinking, replace it with the function call.
+                // Otherwise, add a new function call message.
+                if (
+                  lastBotMessage.type !== 'error' &&
+                  lastBotMessage.status === 'thinking'
+                ) {
+                  newMessages[newMessages.length - 1] = {
+                    role: 'bot',
+                    type: 'functionCall',
+                    functionCall: part.functionCall,
+                    author: data.author || 'Model',
+                    id: part.functionCall.id,
+                    status: 'in progress',
+                  };
+                } else {
+                  newMessages.push({
+                    role: 'bot',
+                    type: 'functionCall',
+                    functionCall: part.functionCall,
+                    author: data.author || 'Model',
+                    id: part.functionCall.id,
+                    status: 'in progress',
+                  });
+                }
+              } else if (part.functionResponse) {
+                // Find the corresponding function call message and update its status
+                const funcCallIndex = newMessages.findIndex(
+                  (msg) =>
+                    msg.type === 'functionCall' &&
+                    msg.id === part.functionResponse.id
+                );
+                if (funcCallIndex !== -1) {
+                  newMessages[funcCallIndex].status = 'done';;
+                }
+              } else if (part.text) {
+                // If the last message was thinking, replace it with the first text chunk.
+                // If it's a partial text, append to the last text message.
+                // Otherwise, add a new text message.
+                if (
+                  lastBotMessage.type !== 'error' &&
+                  lastBotMessage.status === 'thinking'
+                ) {
+                  newMessages[newMessages.length - 1] = {
+                    role: 'bot',
+                    type: 'text',
+                    text: part.text,
+                    author: data.author || 'Model',
+                    isPartial: data.partial,
+                  };
+                } else if (
+                  lastBotMessage.type === 'text' &&
+                  data.partial &&
+                  lastBotMessage.isPartial
+                ) {
+                  lastBotMessage.text += part.text;
+                } else {
+                  newMessages.push({
+                    role: 'bot',
+                    type: 'text',
+                    text: part.text,
+                    author: data.author || 'Model',
+                    isPartial: data.partial,
+                  });
+                }
+              }
             }
+            return [...newMessages];
           });
-        }
-      } catch (e) {
-        console.error('Error parsing chunk', e);
+        });
+      } catch (error) {
+        console.error('SSE stream error:', error);
+        // Handle error: update the last message to show an error state
+        setMessages((prev) => {
+          const newMessages = [...prev];
+          const lastBotMessageIndex = newMessages.length - 1;
+          if (
+            lastBotMessageIndex >= 0 &&
+            newMessages[lastBotMessageIndex].role === 'bot'
+          ) {
+            newMessages[lastBotMessageIndex] = {
+              role: 'bot',
+              type: 'error',
+              text: 'Error: Could not get a response.',
+              author: 'Model',
+            };
+          }
+          return newMessages;
+        });
       } finally {
-        setIsThinking(false);
+        setIsThinking(false); // Always stop thinking when the stream ends (success or error)
       }
     }
   };
@@ -138,24 +248,25 @@ const Chat: React.FC<ChatProps> = ({ appName, sessionId }) => {
           <div key={index} className={`message ${msg.role}`}>
             <div className="message-author">{msg.author}</div>
             <div className="message-content">
-              {msg.text.startsWith('Function Call:') ? (
-                <FunctionCallDisplay text={msg.text} />
-              ) : (
+              {msg.type !== 'error' && msg.status === 'thinking' ? (
+                <div className="thinking-animation">
+                  <span></span>
+                  <span></span>
+                  <span></span>
+                </div>
+              ) : msg.type === 'functionCall' && msg.functionCall ? (
+                <FunctionCallDisplay
+                  functionCall={msg.functionCall}
+                  status={msg.status}
+                />
+              ) : msg.type === 'error' ? (
+                <div className="error-message">{msg.text}</div>
+              ) : msg.type === 'text' ? (
                 <ReactMarkdown>{msg.text}</ReactMarkdown>
-              )}
+              ) : null}
             </div>
           </div>
         ))}
-        {isThinking && (
-          <div className="message bot">
-            <div className="message-author">Model</div>
-            <div className="thinking-animation">
-              <span></span>
-              <span></span>
-              <span></span>
-            </div>
-          </div>
-        )}
         <div ref={messagesEndRef} />
       </div>
       <div className="chat-input-container">
@@ -170,7 +281,7 @@ const Chat: React.FC<ChatProps> = ({ appName, sessionId }) => {
           type="text"
           value={input}
           onChange={(e) => setInput(e.target.value)}
-          onKeyPress={(e) => e.key === 'Enter' && handleSend()}
+          onKeyDown={(e) => e.key === 'Enter' && handleSend()}
           placeholder="Type a message..."
         />
         <button onClick={handleSend}>Send</button>

@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { listApps } from './services/agentService';
 import { listSessions, createSession, Session } from './services/sessionService';
+import { getUserId } from './services/userService';
 import Chat from './components/Chat';
 import { Menu, ChevronLeft } from '@mui/icons-material';
 import './App.css';
@@ -10,9 +11,18 @@ const App: React.FC = () => {
   const [selectedApp, setSelectedApp] = useState<string | null>(null);
   const [sessions, setSessions] = useState<Session[]>([]);
   const [selectedSession, setSelectedSession] = useState<string | null>(null);
+  const [userId, setUserId] = useState<string | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
+
+  useEffect(() => {
+    const fetchUserId = async () => {
+      const id = await getUserId();
+      setUserId(id);
+    };
+    fetchUserId();
+  }, []);
 
   useEffect(() => {
     const fetchApps = async () => {
@@ -33,10 +43,10 @@ const App: React.FC = () => {
   }, []);
 
   useEffect(() => {
-    if (selectedApp) {
+    if (selectedApp && userId) {
       const fetchSessions = async () => {
         try {
-          const sessionList = await listSessions('user', selectedApp);
+          const sessionList: Session[] = await listSessions(userId, selectedApp);
           setSessions(sessionList);
           if (sessionList.length > 0 && sessionList[0] && sessionList[0].id) {
             setSelectedSession(sessionList[0].id);
@@ -50,7 +60,7 @@ const App: React.FC = () => {
 
       fetchSessions();
     }
-  }, [selectedApp]);
+  }, [selectedApp, userId]);
 
   useEffect(() => {
     const handleResize = () => {
@@ -64,9 +74,9 @@ const App: React.FC = () => {
   }, []);
 
   const handleNewSession = async () => {
-    if (selectedApp) {
+    if (selectedApp && userId) {
       try {
-        const newSession = await createSession('user', selectedApp);
+        const newSession = await createSession(userId, selectedApp);
         if (newSession && newSession.id) {
           setSessions((prev) => [newSession, ...prev]);
           setSelectedSession(newSession.id);
@@ -123,8 +133,8 @@ const App: React.FC = () => {
         </div>
       </div>
       <div className="chat-area">
-        {selectedApp && selectedSession ? (
-          <Chat appName={selectedApp} sessionId={selectedSession} />
+        {selectedApp && selectedSession && userId ? (
+          <Chat appName={selectedApp} sessionId={selectedSession} userId={userId} />
         ) : (
           <div className="no-agent-selected">
             <h2>Welcome to the Chat App</h2>
