@@ -5,18 +5,11 @@
  * In a local environment, the backend will return a default user ID.
  */
 
+import { apiFetch } from './api';
 
-
-const API_SERVER_DOMAIN = process.env.REACT_APP_API_SERVER_DOMAIN || 'http://localhost:8000';
 export const getUserId = async (): Promise<string> => {
   try {
-    let url = `${API_SERVER_DOMAIN}/user`;
-    // Add CORS header
-    const response = await fetch(url, {
-      headers: {
-        credentials: 'include'
-      },
-    });
+    const response = await apiFetch('/user');
     
     if (!response.ok) {
       throw new Error('Failed to fetch user ID');

@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-const API_SERVER_DOMAIN = process.env.REACT_APP_API_SERVER_DOMAIN || 'http://localhost:8000';
+import { apiFetch } from './api';
 
 export interface EvalCase {
   evalId: string;
@@ -28,8 +28,8 @@ export const updateEvalCase = async (
   evalId: string,
   evalCase: EvalCase
 ): Promise<any> => {
-  const url = `${API_SERVER_DOMAIN}/evals/${evalSetId}/cases/${evalId}?app_name=${appName}`;
-  const response = await fetch(url, {
+  const path = `/evals/${evalSetId}/cases/${evalId}?app_name=${appName}`;
+  const response = await apiFetch(path, {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(evalCase),

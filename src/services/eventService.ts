@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-const API_SERVER_DOMAIN = process.env.REACT_APP_API_SERVER_DOMAIN || 'http://localhost:8000';
+import { apiFetch } from './api';
 
 export const getEvent = async (
   userId: string,
@@ -23,8 +23,8 @@ export const getEvent = async (
   sessionId: string,
   eventId: string
 ): Promise<any> => {
-  const url = `${API_SERVER_DOMAIN}/sessions/${sessionId}/events/${eventId}?user_id=${userId}&app_name=${appName}`;
-  const response = await fetch(url);
+  const path = `/sessions/${sessionId}/events/${eventId}?user_id=${userId}&app_name=${appName}`;
+  const response = await apiFetch(path);
   if (!response.ok) {
     throw new Error(`HTTP error! status: ${response.status}`);
   }
@@ -32,8 +32,8 @@ export const getEvent = async (
 };
 
 export const getEventTrace = async (eventId: string): Promise<any> => {
-  const url = `${API_SERVER_DOMAIN}/events/${eventId}/trace`;
-  const response = await fetch(url);
+  const path = `/events/${eventId}/trace`;
+  const response = await apiFetch(path);
   if (!response.ok) {
     throw new Error(`HTTP error! status: ${response.status}`);
   }
@@ -41,8 +41,8 @@ export const getEventTrace = async (eventId: string): Promise<any> => {
 };
 
 export const getTrace = async (sessionId: string): Promise<any> => {
-  const url = `${API_SERVER_DOMAIN}/traces/${sessionId}`;
-  const response = await fetch(url);
+  const path = `/traces/${sessionId}`;
+  const response = await apiFetch(path);
   if (!response.ok) {
     throw new Error(`HTTP error! status: ${response.status}`);
   }

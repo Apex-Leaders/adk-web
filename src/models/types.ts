@@ -23,6 +23,12 @@ export interface Invocation {
   creationTimestamp: number;
 }
 
+export interface FileData {
+  mimeType: string;
+  fileUri: string;
+  displayName?: string;
+}
+
 export interface TextPart {
   text: string;
 }
@@ -69,13 +75,14 @@ export interface Session {
 
 /**
  * Represents a single part of the content in an event.
- * It can be simple text, a function call initiated by the model,
- * or a function response provided by the system/user.
+ * It can be simple text, a function call initiated by the model, a function
+ * response provided by the system/user, or file data.
  */
 export type Part =
-  | { text: string; functionCall?: never; functionResponse?: never }
-  | { text?: never; functionCall: FunctionCall; functionResponse?: never }
-  | { text?: never; functionCall?: never; functionResponse: FunctionResponse };
+  | { text: string; functionCall?: never; functionResponse?: never; fileData?: never }
+  | { text?: never; functionCall: FunctionCall; functionResponse?: never; fileData?: never }
+  | { text?: never; functionCall?: never; functionResponse: FunctionResponse; fileData?: never }
+  | { text?: never; functionCall?: never; functionResponse?: never; fileData: FileData };
 
 export interface Content {
   parts: Array<Part>;

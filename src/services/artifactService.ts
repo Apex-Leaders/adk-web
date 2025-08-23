@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-const API_SERVER_DOMAIN = process.env.REACT_APP_API_SERVER_DOMAIN || 'http://localhost:8000';
+import { apiFetch } from './api';
 
 export interface Artifact {
   inlineData: {
@@ -31,8 +31,8 @@ export const getArtifactVersion = async (
   artifactId: string,
   versionId: string
 ): Promise<Artifact> => {
-  const url = `${API_SERVER_DOMAIN}/sessions/${sessionId}/artifacts/${artifactId}/versions/${versionId}?user_id=${userId}&app_name=${appName}`;
-  const response = await fetch(url);
+  const path = `/sessions/${sessionId}/artifacts/${artifactId}/versions/${versionId}?user_id=${userId}&app_name=${appName}`;
+  const response = await apiFetch(path);
   if (!response.ok) {
     throw new Error(`HTTP error! status: ${response.status}`);
   }

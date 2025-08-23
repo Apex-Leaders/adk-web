@@ -15,18 +15,13 @@
  * limitations under the License.
  */
 
+import { apiFetch } from './api';
 import { Session } from '../models/Session';
 
-const API_SERVER_DOMAIN = process.env.REACT_APP_API_SERVER_DOMAIN || 'http://localhost:8000';
-
 export const createSession = async (userId: string, appName: string): Promise<Session> => {
-  const url = `${API_SERVER_DOMAIN}/apps/${appName}/users/${userId}/sessions`;
-  const response = await fetch(url, {
+  const path = `/apps/${appName}/users/${userId}/sessions`;
+  const response = await apiFetch(path, {
     method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify({ state: {}, events: [] }),
   });
   if (!response.ok) {
     throw new Error(`HTTP error! status: ${response.status}`);
@@ -35,8 +30,8 @@ export const createSession = async (userId: string, appName: string): Promise<Se
 };
 
 export const listSessions = async (userId: string, appName: string): Promise<Session[]> => {
-  const url = `${API_SERVER_DOMAIN}/apps/${appName}/users/${userId}/sessions`;
-  const response = await fetch(url);
+  const path = `/apps/${appName}/users/${userId}/sessions`;
+  const response = await apiFetch(path);
   if (!response.ok) {
     throw new Error(`HTTP error! status: ${response.status}`);
   }
@@ -44,8 +39,8 @@ export const listSessions = async (userId: string, appName: string): Promise<Ses
 };
 
 export const getSession = async (userId: string, appName: string, sessionId: string): Promise<Session> => {
-  const url = `${API_SERVER_DOMAIN}/apps/${appName}/users/${userId}/sessions/${sessionId}`;
-  const response = await fetch(url);
+  const path = `/apps/${appName}/users/${userId}/sessions/${sessionId}`;
+  const response = await apiFetch(path);
   if (!response.ok) {
     throw new Error(`HTTP error! status: ${response.status}`);
   }
@@ -53,8 +48,8 @@ export const getSession = async (userId: string, appName: string, sessionId: str
 };
 
 export const deleteSession = async (userId: string, appName: string, sessionId: string) => {
-  const url = `${API_SERVER_DOMAIN}/apps/${appName}/users/${userId}/sessions/${sessionId}`;
-  const response = await fetch(url, { method: 'DELETE' });
+  const path = `/apps/${appName}/users/${userId}/sessions/${sessionId}`;
+  const response = await apiFetch(path, { method: 'DELETE' });
   if (!response.ok) {
     throw new Error(`HTTP error! status: ${response.status}`);
   }
@@ -62,11 +57,11 @@ export const deleteSession = async (userId: string, appName: string, sessionId: 
 };
 
 export const importSession = async (userId: string, appName: string, events: any[]) => {
-  const url = `${API_SERVER_DOMAIN}/apps/${appName}/users/${userId}/sessions`;
-  const response = await fetch(url, {
+  const path = `/apps/${appName}/users/${userId}/sessions`;
+  const response = await apiFetch(path, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ appName, userId, events }),
+    body: JSON.stringify({ state: {}, events: events }),
   });
   if (!response.ok) {
     throw new Error(`HTTP error! status: ${response.status}`);

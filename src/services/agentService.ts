@@ -15,9 +15,8 @@
  * limitations under the License.
  */
 
+import { apiFetch } from './api';
 import { AgentRunRequest } from '../models/AgentRunRequest';
-const API_SERVER_DOMAIN = process.env.REACT_APP_API_SERVER_DOMAIN || 'http://localhost:8000';
-console.log(process.env)
 
 let currentApp = '';
 let isLoading = false;
@@ -31,11 +30,10 @@ export const setApp = (name: string) => {
 export const getLoadingState = () => isLoading;
 
 export const runSse = async (req: AgentRunRequest, onMessage: (data: any) => void) => {
-  const url = `${API_SERVER_DOMAIN}/run_sse`;
   isLoading = true;
 
   try {
-    const response = await fetch(url, {
+    const response = await apiFetch('/run_sse', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -81,10 +79,6 @@ export const runSse = async (req: AgentRunRequest, onMessage: (data: any) => voi
 };
 
 export const listApps = async (): Promise<string[]> => {
-  if (API_SERVER_DOMAIN) {
-    const url = `${API_SERVER_DOMAIN}/list-apps?relative_path=./`;
-    const response = await fetch(url);
-    return response.json();
-  }
-  return [];
+  const response = await apiFetch('/list-apps?relative_path=./');
+  return response.json();
 };

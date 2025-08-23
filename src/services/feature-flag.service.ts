@@ -16,11 +16,10 @@
  * limitations under the License.
  */
 
-const API_SERVER_DOMAIN = process.env.REACT_APP_API_SERVER_DOMAIN || 'http://localhost:8000';
+import { apiFetch } from './api';
 
 const getFlags = async (): Promise<any> => {
-  const url = `${API_SERVER_DOMAIN}/flags`;
-  const response = await fetch(url);
+  const response = await apiFetch('/flags');
   if (!response.ok) {
     throw new Error(`HTTP error! status: ${response.status}`);
   }

@@ -6,6 +6,7 @@ import { AgentRunRequest } from '../models/AgentRunRequest';
 import {
   Content,
   Event,
+  FileData,
   FunctionCall,
   FunctionResponse,
   Part,
@@ -13,41 +14,41 @@ import {
 } from '../models/types';
 import FunctionCallDisplay from './FunctionCallDisplay';
 import './Chat.css';
-
-type Message =
+ 
+interface BaseMessage {
+  author: string;
+  id?: string;
+}
+ 
+interface UserMessage extends BaseMessage {
+  role: 'user';
+  type: 'text';
+  text: string;
+}
+ 
+type BotMessage = BaseMessage & {
+  role: 'bot';
+} & (
   | {
-      role: 'user' | 'bot';
       type: 'text';
       text: string;
-      author: string;
-      id?: string;
       isPartial?: boolean;
       status?: 'thinking';
     }
   | {
-      role: 'user' | 'bot';
       type: 'functionCall';
       functionCall: FunctionCall;
-      author: string;
-      id?: string;
+      functionResponse?: FunctionResponse;
       status?: 'in progress' | 'done';
     }
   | {
-      role: 'user' | 'bot';
-      type: 'functionResponse';
-      functionResponse: FunctionResponse;
-      author: string;
-      id?: string;
-      status?: 'done';
-    }
-  | {
-      role: 'bot';
       type: 'error';
       text: string;
-      author: string;
       status?: null;
-    };
-
+    }
+);
+ 
+type Message = UserMessage | BotMessage;
 interface ChatProps {
   appName: string;
   sessionId: string;
@@ -84,6 +85,14 @@ const Chat: React.FC<ChatProps> = ({ appName, sessionId, userId }) => {
                     id: event.id,
                     status: 'done', 
                   } as Message;
+                } else if (part.fileData) {
+                  return {
+                    role,
+                    type: 'text',
+                    text: `Uploaded file: ${part.fileData.displayName || 'file'}`,
+                    author,
+                    id: event.id,
+                  } as Message;
                 } 
               }
               return null;
@@ -109,135 +118,172 @@ const Chat: React.FC<ChatProps> = ({ appName, sessionId, userId }) => {
     if (files && files.length > 0) {
       const file = files[0];
       const reader = new FileReader();
-      reader.onload = (e) => {
-        const fileContent = e.target?.result;
-        // TODO: Send the file content to the backend
-        console.log('File content:', fileContent);
+      reader.onload = async (e) => {
+        const fileContent = e.target?.result as string;
+        const filePart: Part = {
+          fileData: {
+            mimeType: file.type,
+            fileUri: fileContent,
+            displayName: file.name,
+          },
+        };
+        const userMessage: Message = {
+          role: 'user',
+          type: 'text',
+          text: `Uploaded file: ${file.name}`,
+          author: 'User',
+        };
+        await sendMessage([filePart], userMessage);
       };
       reader.readAsDataURL(file);
+    }
+  };
+
+  const sendMessage = async (parts: Part[], userMessage: Message) => {
+    const thinkingMessage: Message = {
+      role: 'bot',
+      type: 'text',
+      text: '',
+      author: 'Model',
+      status: 'thinking',
+    };
+    setMessages((prev) => [...prev, userMessage, thinkingMessage]);
+
+    const req: AgentRunRequest = {
+      appName,
+      userId,
+      sessionId,
+      newMessage: {
+        role: 'user',
+        parts: parts,
+      },
+      streaming: true,
+      stateDelta: {},
+    };
+
+    try {
+      await runSse(req, (data: SseEvent) => {
+        setMessages((prevMessages) => {
+          const newMessages = [...prevMessages];
+          const lastBotMessage = newMessages[newMessages.length - 1];
+
+          if (data.content?.parts) {
+            const part = data.content.parts[0];
+
+            if (part.functionCall) {
+              // If the last message was thinking, replace it with the function call.
+              // Otherwise, add a new function call message.
+              if (
+                lastBotMessage.role === 'bot' && lastBotMessage.status === 'thinking'
+              ) {
+                newMessages[newMessages.length - 1] = {
+                  role: 'bot',
+                  type: 'functionCall',
+                  functionCall: part.functionCall,
+                  author: data.author || 'Model',
+                  id: part.functionCall.id,
+                  status: 'in progress',
+                };
+              } else {
+                newMessages.push({
+                  role: 'bot',
+                  type: 'functionCall',
+                  functionCall: part.functionCall,
+                  author: data.author || 'Model',
+                  id: part.functionCall.id,
+                  status: 'in progress',
+                });
+              }
+            } else if (part.functionResponse) {
+              // Find the corresponding function call message and update its status
+              const funcCallIndex = newMessages.findIndex(
+                (msg) =>
+                  msg.type === 'functionCall' &&
+                  msg.id === part.functionResponse.id
+              );
+              if (funcCallIndex !== -1) {
+                const msg = newMessages[funcCallIndex];
+                if (msg.type === 'functionCall') {
+                  // This is a type guard
+                  msg.status = 'done';
+                  msg.functionResponse = part.functionResponse;
+                }
+              }
+            } else if (part.text) {
+              // If the last message was thinking, replace it with the first text chunk.
+              // If it's a partial text, append to the last text message.
+              // Otherwise, add a new text message.
+              if (
+                lastBotMessage.role === 'bot' &&
+                lastBotMessage.type === 'text' &&
+                lastBotMessage.isPartial
+              ) {
+                // If the last message is a partial one, we either append to it or finalize it.
+                if (data.partial) {
+                  // This is another chunk, so append.
+                  lastBotMessage.text += part.text;
+                } else {
+                  // This is the final message, so replace the text and mark as complete.
+                  lastBotMessage.text = part.text;
+                  lastBotMessage.isPartial = false;
+                }
+              } else if (
+                lastBotMessage.role === 'bot' &&
+                lastBotMessage.status === 'thinking'
+              ) {
+                newMessages[newMessages.length - 1] = {
+                  role: 'bot',
+                  type: 'text',
+                  text: part.text,
+                  author: data.author || 'Model',
+                  isPartial: data.partial,
+                };
+              } else {
+                // This is a new message. This can happen if it's a non-partial message
+                // following a completed message.
+                newMessages.push({
+                  role: 'bot',
+                  type: 'text',
+                  text: part.text,
+                  author: data.author || 'Model',
+                  isPartial: data.partial,
+                });
+              }
+            }
+          }
+          return [...newMessages];
+        });
+      });
+    } catch (error) {
+      console.error('SSE stream error:', error);
+      // Handle error: update the last message to show an error state
+      setMessages((prev) => {
+        const newMessages = [...prev];
+        const lastBotMessageIndex = newMessages.length - 1;
+        if (
+          lastBotMessageIndex >= 0 &&
+          newMessages[lastBotMessageIndex].role === 'bot'
+        ) {
+          newMessages[lastBotMessageIndex] = {
+            role: 'bot',
+            type: 'error',
+            text: 'Error: Could not get a response.',
+            author: 'Model',
+          };
+        }
+        return newMessages;
+      });
+    } finally {
+      setIsThinking(false); // Always stop thinking when the stream ends (success or error)
     }
   };
 
   const handleSend = async () => {
     if (input.trim()) {
       const userMessage: Message = { role: 'user', type: 'text', text: input, author: 'User' };
-      const thinkingMessage: Message = { role: 'bot', type: 'text', text: '', author: 'Model', status: 'thinking' };
-      setMessages((prev) => [...prev, userMessage, thinkingMessage]);
+      const textPart: Part = { text: input };
       setInput('');
-
-      const req: AgentRunRequest = {
-        appName,
-        userId,
-        sessionId,
-        newMessage: {
-          role: 'user',
-          parts: [{ text: input }],
-        },
-        streaming: true,
-        stateDelta: {},
-      };
-
-      try {
-        await runSse(req, (data: SseEvent) => {
-          setMessages((prevMessages) => {
-            const newMessages = [...prevMessages];
-            const lastBotMessage = newMessages[newMessages.length - 1];
-
-            if (data.content?.parts) {
-              const part = data.content.parts[0];
-
-              if (part.functionCall) {
-                // If the last message was thinking, replace it with the function call.
-                // Otherwise, add a new function call message.
-                if (
-                  lastBotMessage.type !== 'error' &&
-                  lastBotMessage.status === 'thinking'
-                ) {
-                  newMessages[newMessages.length - 1] = {
-                    role: 'bot',
-                    type: 'functionCall',
-                    functionCall: part.functionCall,
-                    author: data.author || 'Model',
-                    id: part.functionCall.id,
-                    status: 'in progress',
-                  };
-                } else {
-                  newMessages.push({
-                    role: 'bot',
-                    type: 'functionCall',
-                    functionCall: part.functionCall,
-                    author: data.author || 'Model',
-                    id: part.functionCall.id,
-                    status: 'in progress',
-                  });
-                }
-              } else if (part.functionResponse) {
-                // Find the corresponding function call message and update its status
-                const funcCallIndex = newMessages.findIndex(
-                  (msg) =>
-                    msg.type === 'functionCall' &&
-                    msg.id === part.functionResponse.id
-                );
-                if (funcCallIndex !== -1) {
-                  newMessages[funcCallIndex].status = 'done';;
-                }
-              } else if (part.text) {
-                // If the last message was thinking, replace it with the first text chunk.
-                // If it's a partial text, append to the last text message.
-                // Otherwise, add a new text message.
-                if (
-                  lastBotMessage.type !== 'error' &&
-                  lastBotMessage.status === 'thinking'
-                ) {
-                  newMessages[newMessages.length - 1] = {
-                    role: 'bot',
-                    type: 'text',
-                    text: part.text,
-                    author: data.author || 'Model',
-                    isPartial: data.partial,
-                  };
-                } else if (
-                  lastBotMessage.type === 'text' &&
-                  data.partial &&
-                  lastBotMessage.isPartial
-                ) {
-                  lastBotMessage.text += part.text;
-                } else {
-                  newMessages.push({
-                    role: 'bot',
-                    type: 'text',
-                    text: part.text,
-                    author: data.author || 'Model',
-                    isPartial: data.partial,
-                  });
-                }
-              }
-            }
-            return [...newMessages];
-          });
-        });
-      } catch (error) {
-        console.error('SSE stream error:', error);
-        // Handle error: update the last message to show an error state
-        setMessages((prev) => {
-          const newMessages = [...prev];
-          const lastBotMessageIndex = newMessages.length - 1;
-          if (
-            lastBotMessageIndex >= 0 &&
-            newMessages[lastBotMessageIndex].role === 'bot'
-          ) {
-            newMessages[lastBotMessageIndex] = {
-              role: 'bot',
-              type: 'error',
-              text: 'Error: Could not get a response.',
-              author: 'Model',
-            };
-          }
-          return newMessages;
-        });
-      } finally {
-        setIsThinking(false); // Always stop thinking when the stream ends (success or error)
-      }
+      await sendMessage([textPart], userMessage);
     }
   };
 
@@ -248,7 +294,7 @@ const Chat: React.FC<ChatProps> = ({ appName, sessionId, userId }) => {
           <div key={index} className={`message ${msg.role}`}>
             <div className="message-author">{msg.author}</div>
             <div className="message-content">
-              {msg.type !== 'error' && msg.status === 'thinking' ? (
+              {msg.role === 'bot' && msg.status === 'thinking' ? (
                 <div className="thinking-animation">
                   <span></span>
                   <span></span>
@@ -257,6 +303,7 @@ const Chat: React.FC<ChatProps> = ({ appName, sessionId, userId }) => {
               ) : msg.type === 'functionCall' && msg.functionCall ? (
                 <FunctionCallDisplay
                   functionCall={msg.functionCall}
+                  functionResponse={msg.functionResponse}
                   status={msg.status}
                 />
               ) : msg.type === 'error' ? (
@@ -274,6 +321,7 @@ const Chat: React.FC<ChatProps> = ({ appName, sessionId, userId }) => {
           type="file"
           id="file-input"
           style={{ display: 'none' }}
+          accept=".pdf"
           onChange={(e) => handleFileUpload(e.target.files)}
         />
         <button onClick={() => document.getElementById('file-input')?.click()}>Upload</button>

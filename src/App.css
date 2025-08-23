@@ -8,9 +8,10 @@
   min-width: 250px;
   border-right: 1px solid #ccc;
   padding: 20px;
-  overflow-y: auto;
   transition: width 0.3s ease;
   position: relative;
+  display: flex;
+  flex-direction: column;
 }
 
 .sidebar.collapsed {
@@ -20,6 +21,18 @@
 
 .sidebar.collapsed .sidebar-content {
   display: none;
+}
+
+.sidebar-content {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  /* Prevent flex item from overflowing its container */
+}
+
+.sidebar-content ul {
+  margin: 0;
 }
 
 .collapse-btn {
@@ -53,7 +66,12 @@
 }
 
 .session-list {
-  margin-top: 20px;
+  display: flex;
+  flex-direction: column;
+  flex-grow: 1;
+  min-height: 0;
+  /* Prevent flex item from overflowing its container */
+  margin-top: 0;
 }
 
 .session-list button {
@@ -68,7 +86,12 @@
 }
 
 .session-list button:hover {
-  background-color: #0056b3;
+  background-color: #4c7aac;
+}
+
+.session-list ul {
+  overflow-y: auto;
+  flex-grow: 1;
 }
 
 .chat-area {
@@ -81,4 +104,18 @@
   justify-content: center;
   align-items: center;
   height: 100%;
+}
+
+.user-info {
+  padding: 16px;
+  border-top: 1px solid #444;
+  font-size: 0.9em;
+  color: #000;
+  margin-top: auto;
+  white-space: wrap;
+}
+
+.user-info strong {
+  color: #000;
+  font-weight: 600;
 }

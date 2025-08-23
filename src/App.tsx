@@ -131,6 +131,11 @@ const App: React.FC = () => {
             </div>
           )}
         </div>
+        {userId && !isSidebarCollapsed && (
+          <div className="user-info">
+            Logged in as: <strong>{userId}</strong>
+          </div>
+        )}
       </div>
       <div className="chat-area">
         {selectedApp && selectedSession && userId ? (
